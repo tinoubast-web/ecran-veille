@@ -40,6 +40,7 @@
   /* Widgets bas */
   .widget { position: relative; padding: clamp(.8rem, 2.2vh, 2.2rem) clamp(1.2rem, 2.2vw, 2.8rem); border-radius: 36px; background: var(--verre); border: 1px solid var(--bord); -webkit-backdrop-filter: blur(40px) saturate(1.5); backdrop-filter: blur(40px) saturate(1.5); }
   .titre { font-size: clamp(.9rem, 1.6vw, 2rem); color: var(--doux); margin: 0 0 1.4vh; }
+  .badge { display: inline-block; margin-left: .7em; padding: .05em .7em; border-radius: 99px; background: var(--ambre); color: #2a1204; font-size: .9em; }
 
   .bas { display: flex; justify-content: space-between; align-items: flex-end; gap: 2vw; }
 
@@ -87,7 +88,7 @@
 
     <div class="bas">
     <section class="widget soleil" aria-label="Soleil et lune">
-      <p class="titre">Soleil et lune</p>
+      <p class="titre" id="solTitre">Soleil et lune</p>
       <div id="sol"></div>
     </section>
 
@@ -160,10 +161,12 @@
 
   function ligne(i, l, v) { return '<div class="ligne"><span class="ico">' + i + '</span><span class="lib">' + l + '</span><span class="val">' + v + '</span></div>'; }
 
-  function soleilMaj(n) {
+  // dem = true : après 20 h, on montre les infos de demain avec une pastille
+  function soleilMaj(n, dem) {
     var a = soleil(n, true), b = soleil(n, false), l = lune(n);
     var f = function (x) { return x ? pad(x.h) + ':' + pad(x.m) : '--:--'; };
     var dur = a && b ? Math.round((b.v - a.v) * 60) : 0;
+    $('solTitre').innerHTML = 'Soleil et lune' + (dem ? '<span class="badge">Demain</span>' : '');
     $('sol').innerHTML = ligne('🌅', 'Lever', f(a)) + ligne('🌇', 'Coucher', f(b)) + ligne('☀️', 'Jour', dur ? Math.floor(dur / 60) + ' h ' + pad(dur % 60) : '—') + ligne(l.e, 'Lune', l.ill + ' %');
   }
 
@@ -233,7 +236,7 @@
     }).then(rendreSpurs);
   }
 
-  var jourSol = '';
+  var cleSol = '';
   function maj() {
     var n = new Date();
     $('heure').textContent = hm(n);
@@ -245,7 +248,8 @@
     var prochain = METEO.filter(function (j) { return j.d === jourId(n) || j.d === jourId(demain); })[0];
     $('gel').textContent = prochain && prochain.min <= 0 ? '❄️ Gel prévu (' + deg(prochain.min) + ')' : '';
 
-    if (jourSol !== jourId(n)) { jourSol = jourId(n); soleilMaj(n); ecole(n); }
+    var apres = h >= 20, cle = jourId(n) + (apres ? 'd' : '');
+    if (cleSol !== cle) { cleSol = cle; soleilMaj(apres ? demain : n, apres); ecole(n); }
   }
 
   function derive() { $('scene').style.transform = 'translate(' + ((Math.random() - .5) * 1.6) + 'vw,' + ((Math.random() - .5) * 1.6) + 'vh)'; }
