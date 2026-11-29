@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Écran de veille</title>
+<style>
+  :root {
+    --bg: #04050d; --violet: #6a4cff; --rose: #ff4f9a; --ambre: #ffae45; --turquoise: #22d3c5;
+    --texte: rgba(255,255,255,.95); --doux: rgba(255,255,255,.62);
+    --verre: rgba(255,255,255,.13); --bord: rgba(255,255,255,.2);
+    box-sizing: border-box; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  html, body { height: 100%; margin: 0; background: var(--bg); overflow: hidden; cursor: none; }
+  body { font-family: -apple-system, "SF Pro Display", "Helvetica Neue", "Segoe UI", Roboto, sans-serif; color: var(--texte); font-weight: 700; }
+
+  .aurore { position: fixed; inset: 0; filter: blur(70px) saturate(1.3); animation: teinte 180s linear infinite; }
+  .blob { position: absolute; border-radius: 50%; mix-blend-mode: screen; opacity: .8; will-change: transform; }
+  .b1 { width: 70vmax; height: 70vmax; left: -15vmax; top: -20vmax; background: radial-gradient(circle, var(--violet), transparent 65%); animation: d1 52s ease-in-out infinite alternate; }
+  .b2 { width: 60vmax; height: 60vmax; right: -15vmax; top: 5vmax; background: radial-gradient(circle, var(--rose), transparent 65%); animation: d2 61s ease-in-out infinite alternate; }
+  .b3 { width: 65vmax; height: 65vmax; left: 10vmax; bottom: -30vmax; background: radial-gradient(circle, var(--turquoise), transparent 65%); animation: d3 47s ease-in-out infinite alternate; }
+  .b4 { width: 45vmax; height: 45vmax; right: 5vmax; bottom: -15vmax; background: radial-gradient(circle, var(--ambre), transparent 65%); animation: d4 68s ease-in-out infinite alternate; }
+  @keyframes d1 { to { transform: translate(30vmax, 22vmax) scale(1.15); } }
+  @keyframes d2 { to { transform: translate(-28vmax, 18vmax) scale(.9); } }
+  @keyframes d3 { to { transform: translate(24vmax, -20vmax) scale(1.2); } }
+  @keyframes d4 { to { transform: translate(-30vmax, -16vmax) scale(1.1); } }
+  @keyframes teinte { to { filter: blur(70px) saturate(1.3) hue-rotate(360deg); } }
+  .voile { position: fixed; inset: 0; background: radial-gradient(ellipse at center, rgba(4,5,13,0) 35%, rgba(4,5,13,.5) 100%); }
+
+  .scene { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: space-between; box-sizing: border-box; padding: 5vh 5vw; transition: transform 6s ease-in-out; }
+
+  /* Haut : date + heure, façon écran verrouillé iOS */
+  .haut { text-align: center; flex: 0 0 auto; }
+  .date { font-size: clamp(1.1rem, 2.1vw, 2.6rem); color: var(--doux); text-transform: capitalize; margin: 0; }
+  .heure { font-size: clamp(3rem, min(10.5vw, 17vh), 12rem); font-weight: 800; letter-spacing: -.03em; line-height: 1; margin: .5vh 0 0; font-variant-numeric: tabular-nums; text-shadow: 0 2px 40px rgba(0,0,0,.25); }
+  .infos { display: flex; justify-content: center; gap: 1.2vw; margin-top: 2.2vh; flex-wrap: wrap; }
+  .pastille { padding: .7vh 1.6vw; border-radius: 999px; background: var(--verre); border: 1px solid var(--bord); -webkit-backdrop-filter: blur(30px); backdrop-filter: blur(30px); font-size: clamp(.95rem, 1.7vw, 2.1rem); }
+  .pastille:empty { display: none; }
+
+  /* Widgets bas */
+  .widget { position: relative; padding: clamp(.8rem, 2.2vh, 2.2rem) clamp(1.2rem, 2.2vw, 2.8rem); border-radius: 36px; background: var(--verre); border: 1px solid var(--bord); -webkit-backdrop-filter: blur(40px) saturate(1.5); backdrop-filter: blur(40px) saturate(1.5); }
+  .titre { font-size: clamp(.9rem, 1.6vw, 2rem); color: var(--doux); margin: 0 0 1.4vh; }
+
+  .bas { display: flex; justify-content: space-between; align-items: flex-end; gap: 2vw; }
+  .agenda { flex: 1 1 0; min-width: 0; max-width: 42vw; }
+  .cours { display: grid; grid-template-columns: clamp(4.6rem, 8vw, 9.5rem) 1fr; column-gap: 1.4vw; align-items: baseline; margin-top: 1.1vh; }
+  .cours .h { font-size: clamp(.9rem, 3.1vh, 2.3rem); color: var(--doux); font-variant-numeric: tabular-nums; }
+  .cours .t { font-size: clamp(1rem, 3.6vh, 2.7rem); line-height: 1.15; }
+  .cours .l { display: block; font-size: clamp(.8rem, 2.5vh, 1.8rem); color: var(--doux); }
+  .vide { font-size: clamp(1.1rem, 2vw, 2.4rem); color: var(--doux); }
+
+  .meteo { flex: 0 0 auto; display: flex; flex-direction: column; gap: clamp(.3rem, 1.2vh, 1.1rem); }
+  .jour { display: grid; grid-template-columns: 3em 2em 2.6em 2.2em; align-items: center; column-gap: .4em; font-size: clamp(.85rem, 3.2vh, 2.1rem); }
+  .jour .nom { font-size: 1em; color: var(--doux); text-transform: capitalize; }
+  .jour .ico { font-size: 1.6em; line-height: 1.1; text-align: center; }
+  .jour .max, .jour .min { text-align: right; font-variant-numeric: tabular-nums; font-size: 1.2em; white-space: nowrap; }
+  .jour .min { color: var(--doux); font-size: 1em; }
+
+  @media (prefers-reduced-motion: reduce) { .aurore, .blob { animation: none; } }
+</style>
+</head>
+<body>
+  <div class="aurore" aria-hidden="true"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div class="blob b4"></div></div>
+  <div class="voile" aria-hidden="true"></div>
+
+  <div class="scene" id="scene">
+    <header class="haut">
+      <p class="date" id="date"></p>
+      <h1 class="heure" id="heure">00:00</h1>
+      <div class="infos"><span class="pastille" id="salut"></span><span class="pastille" id="gel"></span><span class="pastille" id="compte"></span></div>
+    </header>
+
+    <div class="bas">
+    <section class="widget agenda" aria-label="Emploi du temps">
+      <p class="titre" id="agTitre">Emploi du temps</p>
+      <div id="agListe"></div>
+    </section>
+
+    <section class="widget meteo" id="meteo" aria-label="Météo des 5 prochains jours"></section>
+    </div>
+  </div>
+
+<script>
+  // Données à actualiser (je les mets à jour sur demande)
+  var METEO = [
+    { d: '2026-11-30', ico: '☁️', max: 7, min: 0 },
+    { d: '2026-12-01', ico: '⛅', max: 7, min: -1 },
+    { d: '2026-12-02', ico: '☁️', max: 8, min: -1 },
+    { d: '2026-12-03', ico: '⛅', max: 7, min: 0 },
+    { d: '2026-12-04', ico: '⛅', max: 6, min: -1 }
+  ];
+  // Cours : { titre, debut: 'AAAA-MM-JJTHH:MM', fin: '...', lieu: '' }
+  var COURS = [];
+
+  var $ = function (id) { return document.getElementById(id); };
+  var pad = function (n) { return String(n).padStart(2, '0'); };
+  var hm = function (d) { return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+  var deg = function (n) { return String(n).replace('-', '−') + '°'; };
+  var jourId = function (d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+
+  function meteo() {
+    $('meteo').innerHTML = METEO.map(function (j) {
+      var nom = new Date(j.d + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'short' }).replace('.', '');
+      return '<div class="jour"><span class="nom">' + nom + '</span><span class="ico">' + j.ico + '</span><span class="max">' + deg(j.max) + '</span><span class="min">' + deg(j.min) + '</span></div>';
+    }).join('');
+  }
+
+  function agenda(now) {
+    var evs = COURS.map(function (c) { return { t: c.titre, l: c.lieu || '', a: new Date(c.debut), f: new Date(c.fin) }; })
+      .filter(function (e) { return e.f > now; }).sort(function (x, y) { return x.a - y.a; });
+    if (!evs.length) { $('agTitre').textContent = 'Emploi du temps'; $('agListe').innerHTML = '<div class="vide">Aucun cours à venir</div>'; return evs; }
+    var id = jourId(evs[0].a);
+    var jour = evs.filter(function (e) { return jourId(e.a) === id; });
+    $('agTitre').textContent = id === jourId(now) ? 'Aujourd’hui' : new Date(id + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+    $('agListe').innerHTML = jour.slice(0, 3).map(function (e) {
+      return '<div class="cours"><span class="h">' + hm(e.a) + '–' + hm(e.f) + '</span><span class="t">' + e.t + (e.l ? '<span class="l">' + e.l + '</span>' : '') + '</span></div>';
+    }).join('');
+    return evs;
+  }
+
+  function maj() {
+    var n = new Date();
+    $('heure').textContent = hm(n);
+    var dt = n.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+    $('date').textContent = dt;
+    var h = n.getHours();
+    $('salut').textContent = h < 5 ? 'Bonne nuit' : h < 12 ? 'Bonjour' : h < 18 ? 'Bon après-midi' : 'Bonsoir';
+
+    var demain = new Date(n.getTime() + 864e5);
+    var prochain = METEO.filter(function (j) { return j.d === jourId(n) || j.d === jourId(demain); })[0];
+    $('gel').textContent = prochain && prochain.min <= 0 ? '❄️ Gel prévu (' + deg(prochain.min) + ')' : '';
+
+    var evs = agenda(n), c = '';
+    if (evs.length && evs[0].a > n) {
+      var m = Math.round((evs[0].a - n) / 6e4);
+      if (m < 720) c = 'Prochain cours dans ' + (m >= 60 ? Math.floor(m / 60) + ' h ' + pad(m % 60) : m + ' min');
+    }
+    $('compte').textContent = c;
+  }
+
+  function derive() { $('scene').style.transform = 'translate(' + ((Math.random() - .5) * 1.6) + 'vw,' + ((Math.random() - .5) * 1.6) + 'vh)'; }
+
+  meteo(); maj(); derive();
+  setInterval(maj, 1000);
+  setInterval(derive, 120000);
+
+  function plein() {
+    try { if (!document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen(); else if (document.exitFullscreen) document.exitFullscreen(); } catch (e) {}
+  }
+  document.addEventListener('click', plein);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Enter') plein(); });
+</script>
+</body>
+</html>
