@@ -42,12 +42,13 @@
   .titre { font-size: clamp(.9rem, 1.6vw, 2rem); color: var(--doux); margin: 0 0 1.4vh; }
 
   .bas { display: flex; justify-content: space-between; align-items: flex-end; gap: 2vw; }
-  .agenda { flex: 1 1 0; min-width: 0; max-width: 42vw; }
-  .cours { display: grid; grid-template-columns: clamp(4.6rem, 8vw, 9.5rem) 1fr; column-gap: 1.4vw; align-items: baseline; margin-top: 1.1vh; }
-  .cours .h { font-size: clamp(.9rem, 3.1vh, 2.3rem); color: var(--doux); font-variant-numeric: tabular-nums; }
-  .cours .t { font-size: clamp(1rem, 3.6vh, 2.7rem); line-height: 1.15; }
-  .cours .l { display: block; font-size: clamp(.8rem, 2.5vh, 1.8rem); color: var(--doux); }
-  .vide { font-size: clamp(1.1rem, 2vw, 2.4rem); color: var(--doux); }
+
+  .soleil { flex: 0 0 auto; display: flex; flex-direction: column; }
+  #sol { display: flex; flex-direction: column; gap: clamp(.3rem, 1.2vh, 1.1rem); }
+  .ligne { display: grid; grid-template-columns: 2em 4.6em auto; align-items: center; column-gap: .5em; font-size: clamp(.85rem, 3.2vh, 2.1rem); }
+  .ligne .ico { font-size: 1.6em; line-height: 1.1; text-align: center; }
+  .ligne .lib { color: var(--doux); }
+  .ligne .val { font-size: 1.2em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
   .meteo { flex: 0 0 auto; display: flex; flex-direction: column; gap: clamp(.3rem, 1.2vh, 1.1rem); }
   .jour { display: grid; grid-template-columns: 3em 2em 2.6em 2.2em; align-items: center; column-gap: .4em; font-size: clamp(.85rem, 3.2vh, 2.1rem); }
@@ -67,13 +68,13 @@
     <header class="haut">
       <p class="date" id="date"></p>
       <h1 class="heure" id="heure">00:00</h1>
-      <div class="infos"><span class="pastille" id="salut"></span><span class="pastille" id="gel"></span><span class="pastille" id="compte"></span></div>
+      <div class="infos"><span class="pastille" id="salut"></span><span class="pastille" id="gel"></span></div>
     </header>
 
     <div class="bas">
-    <section class="widget agenda" aria-label="Emploi du temps">
-      <p class="titre" id="agTitre">Emploi du temps</p>
-      <div id="agListe"></div>
+    <section class="widget soleil" aria-label="Soleil et lune">
+      <p class="titre">Soleil et lune</p>
+      <div id="sol"></div>
     </section>
 
     <section class="widget meteo" id="meteo" aria-label="Météo des 5 prochains jours"></section>
@@ -81,7 +82,7 @@
   </div>
 
 <script>
-  // Données à actualiser (je les mets à jour sur demande)
+  // Données météo à actualiser (je les mets à jour sur demande)
   var METEO = [
     { d: '2026-11-30', ico: '☁️', max: 7, min: 0 },
     { d: '2026-12-01', ico: '⛅', max: 7, min: -1 },
@@ -89,8 +90,7 @@
     { d: '2026-12-03', ico: '⛅', max: 7, min: 0 },
     { d: '2026-12-04', ico: '⛅', max: 6, min: -1 }
   ];
-  // Cours : { titre, debut: 'AAAA-MM-JJTHH:MM', fin: '...', lieu: '' }
-  var COURS = [];
+  var LAT = 44.917, LON = 5.656;
 
   var $ = function (id) { return document.getElementById(id); };
   var pad = function (n) { return String(n).padStart(2, '0'); };
@@ -105,24 +105,46 @@
     }).join('');
   }
 
-  function agenda(now) {
-    var evs = COURS.map(function (c) { return { t: c.titre, l: c.lieu || '', a: new Date(c.debut), f: new Date(c.fin) }; })
-      .filter(function (e) { return e.f > now; }).sort(function (x, y) { return x.a - y.a; });
-    if (!evs.length) { $('agTitre').textContent = 'Emploi du temps'; $('agListe').innerHTML = '<div class="vide">Aucun cours à venir</div>'; return evs; }
-    var id = jourId(evs[0].a);
-    var jour = evs.filter(function (e) { return jourId(e.a) === id; });
-    $('agTitre').textContent = id === jourId(now) ? 'Aujourd’hui' : new Date(id + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
-    $('agListe').innerHTML = jour.slice(0, 3).map(function (e) {
-      return '<div class="cours"><span class="h">' + hm(e.a) + '–' + hm(e.f) + '</span><span class="t">' + e.t + (e.l ? '<span class="l">' + e.l + '</span>' : '') + '</span></div>';
-    }).join('');
-    return evs;
+  // Lever / coucher du soleil calculés (heure locale)
+  function soleil(d, lever) {
+    var R = Math.PI / 180, N = Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 864e5);
+    var lh = LON / 15, t = N + ((lever ? 6 : 18) - lh) / 24;
+    var M = 0.9856 * t - 3.289;
+    var L = (((M + 1.916 * Math.sin(M * R) + 0.02 * Math.sin(2 * M * R) + 282.634) % 360) + 360) % 360;
+    var RA = (Math.atan(0.91764 * Math.tan(L * R)) / R + 360) % 360;
+    RA += Math.floor(L / 90) * 90 - Math.floor(RA / 90) * 90; RA /= 15;
+    var sd = 0.39782 * Math.sin(L * R), cd = Math.cos(Math.asin(sd));
+    var ch = (Math.cos(90.833 * R) - sd * Math.sin(LAT * R)) / (cd * Math.cos(LAT * R));
+    if (ch > 1 || ch < -1) return null;
+    var H = (lever ? 360 - Math.acos(ch) / R : Math.acos(ch) / R) / 15;
+    var T = H + RA - 0.06571 * t - 6.622;
+    var ut = ((T - lh) % 24 + 24) % 24;
+    var loc = (ut - d.getTimezoneOffset() / 60 + 24) % 24;
+    var h = Math.floor(loc), m = Math.round((loc - h) * 60);
+    if (m === 60) { h = (h + 1) % 24; m = 0; }
+    return { h: h, m: m, v: loc };
   }
 
+  function lune(d) {
+    var p = (((d.getTime() / 864e5 + 2440587.5) - 2451550.1) / 29.530588853) % 1;
+    if (p < 0) p += 1;
+    return { e: ['🌑', '🌒', '🌓', '🌔', '🌕', '🌖', '🌗', '🌘'][Math.round(p * 8) % 8], ill: Math.round((1 - Math.cos(2 * Math.PI * p)) / 2 * 100) };
+  }
+
+  function ligne(i, l, v) { return '<div class="ligne"><span class="ico">' + i + '</span><span class="lib">' + l + '</span><span class="val">' + v + '</span></div>'; }
+
+  function soleilMaj(n) {
+    var a = soleil(n, true), b = soleil(n, false), l = lune(n);
+    var f = function (x) { return x ? pad(x.h) + ':' + pad(x.m) : '--:--'; };
+    var dur = a && b ? Math.round((b.v - a.v) * 60) : 0;
+    $('sol').innerHTML = ligne('🌅', 'Lever', f(a)) + ligne('🌇', 'Coucher', f(b)) + ligne('☀️', 'Jour', dur ? Math.floor(dur / 60) + ' h ' + pad(dur % 60) : '—') + ligne(l.e, 'Lune', l.ill + ' %');
+  }
+
+  var jourSol = '';
   function maj() {
     var n = new Date();
     $('heure').textContent = hm(n);
-    var dt = n.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
-    $('date').textContent = dt;
+    $('date').textContent = n.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
     var h = n.getHours();
     $('salut').textContent = h < 5 ? 'Bonne nuit' : h < 12 ? 'Bonjour' : h < 18 ? 'Bon après-midi' : 'Bonsoir';
 
@@ -130,12 +152,7 @@
     var prochain = METEO.filter(function (j) { return j.d === jourId(n) || j.d === jourId(demain); })[0];
     $('gel').textContent = prochain && prochain.min <= 0 ? '❄️ Gel prévu (' + deg(prochain.min) + ')' : '';
 
-    var evs = agenda(n), c = '';
-    if (evs.length && evs[0].a > n) {
-      var m = Math.round((evs[0].a - n) / 6e4);
-      if (m < 720) c = 'Prochain cours dans ' + (m >= 60 ? Math.floor(m / 60) + ' h ' + pad(m % 60) : m + ' min');
-    }
-    $('compte').textContent = c;
+    if (jourSol !== jourId(n)) { jourSol = jourId(n); soleilMaj(n); }
   }
 
   function derive() { $('scene').style.transform = 'translate(' + ((Math.random() - .5) * 1.6) + 'vw,' + ((Math.random() - .5) * 1.6) + 'vh)'; }
