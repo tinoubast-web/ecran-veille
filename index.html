@@ -50,6 +50,20 @@
   .ligne .lib { color: var(--doux); }
   .ligne .val { font-size: 1.2em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
+  /* Milieu : Spurs + année scolaire */
+  .milieu { flex: 1 1 0; min-width: 0; max-width: 40vw; display: flex; flex-direction: column; gap: clamp(.5rem, 1.6vh, 1.4rem); }
+  .milieu .widget { padding: clamp(.7rem, 1.8vh, 1.8rem) clamp(1rem, 1.8vw, 2.2rem); font-size: clamp(.8rem, 2.8vh, 1.9rem); }
+  .milieu .titre { margin-bottom: .8vh; }
+  .match { display: grid; grid-template-columns: 4.6em 1fr auto; column-gap: .6em; align-items: baseline; margin-top: .5vh; }
+  .jd { color: var(--doux); }
+  .sc { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .v { color: #a6f0a0; }
+  .d { color: #ffa5a5; }
+  .live { display: flex; justify-content: space-between; align-items: center; gap: .8em; padding: .6vh 1vw; margin-bottom: .8vh; border-radius: 18px; background: rgba(255,255,255,.16); }
+  .live .pt { font-size: 1.5em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .barre { height: 1.3vh; min-height: 8px; border-radius: 99px; background: rgba(255,255,255,.2); overflow: hidden; margin-top: 1vh; }
+  .barre i { display: block; height: 100%; width: 0; border-radius: 99px; background: linear-gradient(90deg, var(--ambre), var(--rose)); transition: width 1s; }
+
   .meteo { flex: 0 0 auto; display: flex; flex-direction: column; gap: clamp(.3rem, 1.2vh, 1.1rem); }
   .jour { display: grid; grid-template-columns: 3em 2em 2.6em 2.2em; align-items: center; column-gap: .4em; font-size: clamp(.85rem, 3.2vh, 2.1rem); }
   .jour .nom { font-size: 1em; color: var(--doux); text-transform: capitalize; }
@@ -77,6 +91,18 @@
       <div id="sol"></div>
     </section>
 
+    <div class="milieu">
+      <section class="widget" aria-label="Spurs">
+        <p class="titre">🏀 Spurs</p>
+        <div id="spursListe"><span class="jd">Chargement…</span></div>
+      </section>
+      <section class="widget" aria-label="Année scolaire">
+        <p class="titre">Année scolaire 2026–2027</p>
+        <div id="scoTxt"></div>
+        <div class="barre"><i id="scoBarre"></i></div>
+      </section>
+    </div>
+
     <section class="widget meteo" id="meteo" aria-label="Météo des 5 prochains jours"></section>
     </div>
   </div>
@@ -91,6 +117,7 @@
     { d: '2026-12-04', ico: '⛅', max: 6, min: -1 }
   ];
   var LAT = 44.917, LON = 5.656;
+  var DEBUT = new Date(2026, 8, 1), FIN = new Date(2027, 6, 3); // année scolaire
 
   var $ = function (id) { return document.getElementById(id); };
   var pad = function (n) { return String(n).padStart(2, '0'); };
@@ -140,6 +167,72 @@
     $('sol').innerHTML = ligne('🌅', 'Lever', f(a)) + ligne('🌇', 'Coucher', f(b)) + ligne('☀️', 'Jour', dur ? Math.floor(dur / 60) + ' h ' + pad(dur % 60) : '—') + ligne(l.e, 'Lune', l.ill + ' %');
   }
 
+  // Progression de l'année scolaire
+  function ecole(n) {
+    var p = Math.max(0, Math.min(1, (n - DEBUT) / (FIN - DEBUT)));
+    var restant = Math.ceil((FIN - n) / 864e5);
+    var txt = n < DEBUT ? 'Rentrée dans ' + Math.ceil((DEBUT - n) / 864e5) + ' jours' : restant > 0 ? Math.round(p * 100) + ' % · ' + restant + ' jours restants' : 'Vacances !';
+    $('scoTxt').textContent = txt;
+    $('scoBarre').style.width = (p * 100) + '%';
+  }
+
+  // Spurs (San Antonio) via l'API publique ESPN
+  var API = 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/';
+  var SAS = '24';
+  var dernier = [], direct = null, etaitDirect = false;
+
+  function json(u) { return fetch(u).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); }
+  function pts(c) { var s = c.score; return s && typeof s === 'object' ? (s.displayValue || s.value) : s; }
+
+  function lireEvent(e) {
+    var comp = e.competitions && e.competitions[0];
+    if (!comp || !comp.competitors) return null;
+    var nous, eux;
+    comp.competitors.forEach(function (c) {
+      if (c.team && (String(c.team.id) === SAS || c.team.abbreviation === 'SA')) nous = c; else eux = c;
+    });
+    if (!nous || !eux) return null;
+    var st = ((comp.status || e.status || {}).type) || {};
+    return { date: new Date(e.date), dom: nous.homeAway === 'home', opp: eux.team.abbreviation || eux.team.shortDisplayName || '', a: pts(nous), b: pts(eux), fini: !!st.completed, etat: st.state, detail: st.shortDetail || '', gagne: nous.winner };
+  }
+
+  function chargerResultats() {
+    return json(API + 'teams/' + SAS + '/schedule').then(function (d) {
+      var ev = (d.events || []).map(lireEvent).filter(function (x) { return x && x.fini; }).sort(function (x, y) { return x.date - y.date; });
+      dernier = ev.slice(-3).reverse();
+    }).catch(function () {});
+  }
+
+  function chargerDirect() {
+    return json(API + 'scoreboard').then(function (d) {
+      var m = (d.events || []).map(lireEvent).filter(function (x) { return x; });
+      direct = m.filter(function (x) { return x.etat === 'in'; })[0] || m.filter(function (x) { return x.etat === 'pre'; })[0] || null;
+    }).catch(function () { direct = null; });
+  }
+
+  function rendreSpurs() {
+    var h = '';
+    if (direct && direct.etat === 'in') {
+      h += '<div class="live"><span>🔴 ' + direct.detail + '</span><span class="pt">SAS ' + direct.a + ' – ' + direct.b + ' ' + direct.opp + '</span></div>';
+    } else if (direct && direct.etat === 'pre' && direct.date - new Date() < 864e5) {
+      h += '<div class="live"><span>Prochain match</span><span>' + (direct.dom ? 'vs ' : '@ ') + direct.opp + ' · ' + hm(direct.date) + '</span></div>';
+    }
+    h += dernier.length ? dernier.map(function (m) {
+      var ok = m.gagne === undefined ? Number(m.a) > Number(m.b) : m.gagne;
+      return '<div class="match"><span class="jd">' + m.date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) + '</span><span>' + (m.dom ? 'vs ' : '@ ') + m.opp + '</span><span class="sc ' + (ok ? 'v' : 'd') + '">' + (ok ? 'V ' : 'D ') + m.a + '–' + m.b + '</span></div>';
+    }).join('') : '<span class="jd">Résultats indisponibles</span>';
+    $('spursListe').innerHTML = h;
+  }
+
+  function majDirect() {
+    return chargerDirect().then(function () {
+      var enCours = !!(direct && direct.etat === 'in');
+      var fin = etaitDirect && !enCours;
+      etaitDirect = enCours;
+      return fin ? chargerResultats() : null;
+    }).then(rendreSpurs);
+  }
+
   var jourSol = '';
   function maj() {
     var n = new Date();
@@ -152,7 +245,7 @@
     var prochain = METEO.filter(function (j) { return j.d === jourId(n) || j.d === jourId(demain); })[0];
     $('gel').textContent = prochain && prochain.min <= 0 ? '❄️ Gel prévu (' + deg(prochain.min) + ')' : '';
 
-    if (jourSol !== jourId(n)) { jourSol = jourId(n); soleilMaj(n); }
+    if (jourSol !== jourId(n)) { jourSol = jourId(n); soleilMaj(n); ecole(n); }
   }
 
   function derive() { $('scene').style.transform = 'translate(' + ((Math.random() - .5) * 1.6) + 'vw,' + ((Math.random() - .5) * 1.6) + 'vh)'; }
@@ -160,6 +253,10 @@
   meteo(); maj(); derive();
   setInterval(maj, 1000);
   setInterval(derive, 120000);
+
+  chargerResultats().then(majDirect);
+  setInterval(majDirect, 30000);
+  setInterval(function () { chargerResultats().then(rendreSpurs); }, 600000);
 
   function plein() {
     try { if (!document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen(); else if (document.exitFullscreen) document.exitFullscreen(); } catch (e) {}
