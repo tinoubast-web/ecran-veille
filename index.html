@@ -305,6 +305,16 @@
     }).then(rendreSpurs);
   }
 
+  // Météo automatique (Open-Meteo), rafraîchie toutes les heures
+  function iconeMeteo(c) { return c === 0 ? '☀️' : c === 1 ? '🌤️' : c === 2 ? '⛅' : c === 3 ? '☁️' : c < 50 ? '🌫️' : c < 60 ? '🌦️' : c < 70 ? '🌧️' : c < 80 ? '🌨️' : c < 85 ? '🌦️' : c < 90 ? '🌨️' : '⛈️'; }
+  function chargerMeteo() {
+    return json('https://api.open-meteo.com/v1/forecast?latitude=' + LAT + '&longitude=' + LON + '&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=Europe%2FParis&forecast_days=6').then(function (r) {
+      var d = r.daily, out = [];
+      for (var i = 1; i < d.time.length && out.length < 5; i++) out.push({ d: d.time[i], ico: iconeMeteo(d.weather_code[i]), max: Math.round(d.temperature_2m_max[i]), min: Math.round(d.temperature_2m_min[i]) });
+      if (out.length) { METEO = out; meteo(); maj(); }
+    }).catch(function () {});
+  }
+
   var cleSol = '';
   function maj() {
     var n = new Date();
@@ -323,7 +333,7 @@
 
   function derive() { $('scene').style.transform = 'translate(' + ((Math.random() - .5) * 1.6) + 'vw,' + ((Math.random() - .5) * 1.6) + 'vh)'; }
 
-  meteo(); maj(); derive(); dessinerTerre();
+  meteo(); maj(); derive(); dessinerTerre(); chargerMeteo(); setInterval(chargerMeteo, 3600000);
   setInterval(maj, 1000);
   setInterval(derive, 120000);
   setInterval(dessinerTerre, 60000);
