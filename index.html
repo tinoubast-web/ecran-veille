@@ -89,7 +89,7 @@
         <canvas id="terre" width="320" height="320" aria-label="La Terre vue au-dessus de la France, avec le jour et la nuit"></canvas>
         <div class="bloc">
           <p class="date" id="date"></p>
-          <p class="temp" id="temp"></p>
+          <p class="temp" id="temp">🌡️ …</p>
           <h1 class="heure" id="heure">00:00</h1>
           <div class="infos"><span class="pastille" id="salut"></span><span class="pastille" id="france"></span><span class="pastille" id="gel"></span></div>
         </div>
@@ -317,11 +317,17 @@
     }).catch(function () {});
   }
 
-  // Température actuelle à Monestier-de-Clermont (Open-Meteo), toutes les 10 min
+  // Température actuelle (Open-Meteo), toutes les 10 min
   function chargerTemp() {
-    return json('https://api.open-meteo.com/v1/forecast?latitude=44.918&longitude=5.626&current=temperature_2m&timezone=Europe%2FParis').then(function (r) {
-      $('temp').textContent = '📍 Monestier-de-Clermont · ' + deg(Math.round(r.current.temperature_2m));
-    }).catch(function () {});
+    var x = new XMLHttpRequest();
+    x.open('GET', 'https://api.open-meteo.com/v1/forecast?latitude=44.918&longitude=5.626&current=temperature_2m&timezone=Europe%2FParis');
+    x.timeout = 15000;
+    x.onload = function () {
+      try { $('temp').textContent = '🌡️ ' + deg(Math.round(JSON.parse(x.responseText).current.temperature_2m)); }
+      catch (e) { $('temp').textContent = '🌡️ --°'; }
+    };
+    x.onerror = x.ontimeout = function () { $('temp').textContent = '🌡️ --°'; setTimeout(chargerTemp, 30000); };
+    x.send();
   }
 
   var cleSol = '';
