@@ -306,7 +306,7 @@
   }
 
   // Météo automatique (Open-Meteo), rafraîchie toutes les heures
-  function iconeMeteo(c) { return c === 0 ? '☀️' : c === 1 ? '🌤️' : c === 2 ? '⛅' : c === 3 ? '☁️' : c < 50 ? '🌫️' : c < 60 ? '🌦️' : c < 70 ? '🌧️' : c < 80 ? '🌨️' : c < 85 ? '🌦️' : c < 90 ? '🌨️' : '⛈️'; }
+  function iconeMeteo(c) { return c === 0 ? '☀️' : c === 1 ? '🌤️' : c === 2 ? '⛅' : c === 3 ? '☁️' : c < 50 ? '🌁' : c < 60 ? '🌦️' : c < 70 ? '🌧️' : c < 80 ? '🌨️' : c < 85 ? '🌦️' : c < 90 ? '🌨️' : '⛈️'; }
   function chargerMeteo() {
     return json('https://api.open-meteo.com/v1/forecast?latitude=' + LAT + '&longitude=' + LON + '&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=Europe%2FParis&forecast_days=6').then(function (r) {
       var d = r.daily, out = [];
