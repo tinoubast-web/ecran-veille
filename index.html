@@ -35,6 +35,7 @@
   .bloc { text-align: center; }
   #terre { position: absolute; left: 0; top: 50%; transform: translateY(-50%); width: clamp(7rem, 22vh, 20rem); height: clamp(7rem, 22vh, 20rem); border-radius: 50%; box-shadow: 0 0 5vh rgba(130,185,255,.35); }
   .date { font-size: clamp(1.1rem, 2.1vw, 2.6rem); color: var(--doux); text-transform: capitalize; margin: 0; }
+  .temp { font-size: clamp(1rem, 1.9vw, 2.3rem); color: var(--doux); margin: .4vh 0 0; }
   .heure { font-size: clamp(3.5rem, min(12.5vw, 20vh), 14rem); font-weight: 800; letter-spacing: -.03em; line-height: 1; margin: .5vh 0 0; font-variant-numeric: tabular-nums; text-shadow: 0 2px 40px rgba(0,0,0,.25); }
   .infos { display: flex; justify-content: center; gap: 1.2vw; margin-top: 2.2vh; flex-wrap: wrap; }
   .pastille { padding: .7vh 1.6vw; border-radius: 999px; background: var(--verre); border: 1px solid var(--bord); -webkit-backdrop-filter: blur(30px); backdrop-filter: blur(30px); font-size: clamp(.95rem, 1.7vw, 2.1rem); }
@@ -88,6 +89,7 @@
         <canvas id="terre" width="320" height="320" aria-label="La Terre vue au-dessus de la France, avec le jour et la nuit"></canvas>
         <div class="bloc">
           <p class="date" id="date"></p>
+          <p class="temp" id="temp"></p>
           <h1 class="heure" id="heure">00:00</h1>
           <div class="infos"><span class="pastille" id="salut"></span><span class="pastille" id="france"></span><span class="pastille" id="gel"></span></div>
         </div>
@@ -315,6 +317,13 @@
     }).catch(function () {});
   }
 
+  // Température actuelle à Monestier-de-Clermont (Open-Meteo), toutes les 10 min
+  function chargerTemp() {
+    return json('https://api.open-meteo.com/v1/forecast?latitude=44.918&longitude=5.626&current=temperature_2m&timezone=Europe%2FParis').then(function (r) {
+      $('temp').textContent = '📍 Monestier-de-Clermont · ' + deg(Math.round(r.current.temperature_2m));
+    }).catch(function () {});
+  }
+
   var cleSol = '';
   function maj() {
     var n = new Date();
@@ -333,7 +342,7 @@
 
   function derive() { $('scene').style.transform = 'translate(' + ((Math.random() - .5) * 1.6) + 'vw,' + ((Math.random() - .5) * 1.6) + 'vh)'; }
 
-  meteo(); maj(); derive(); dessinerTerre(); chargerMeteo(); setInterval(chargerMeteo, 3600000);
+  meteo(); maj(); derive(); dessinerTerre(); chargerMeteo(); setInterval(chargerMeteo, 3600000); chargerTemp(); setInterval(chargerTemp, 600000);
   setInterval(maj, 1000);
   setInterval(derive, 120000);
   setInterval(dessinerTerre, 60000);
