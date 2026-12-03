@@ -29,8 +29,11 @@
 
   .scene { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: space-between; box-sizing: border-box; padding: 5vh 5vw; transition: transform 6s ease-in-out; }
 
-  /* Haut : date + heure, façon écran verrouillé iOS */
-  .haut { text-align: center; flex: 0 0 auto; }
+  /* Haut : globe + date + heure, façon écran verrouillé iOS */
+  .haut { flex: 0 0 auto; }
+  .ligneHaut { display: flex; align-items: center; justify-content: center; gap: 3vw; }
+  .bloc { text-align: center; }
+  #terre { flex: 0 0 auto; width: clamp(7rem, 22vh, 20rem); height: clamp(7rem, 22vh, 20rem); border-radius: 50%; box-shadow: 0 0 5vh rgba(130,185,255,.35); }
   .date { font-size: clamp(1.1rem, 2.1vw, 2.6rem); color: var(--doux); text-transform: capitalize; margin: 0; }
   .heure { font-size: clamp(3rem, min(10.5vw, 17vh), 12rem); font-weight: 800; letter-spacing: -.03em; line-height: 1; margin: .5vh 0 0; font-variant-numeric: tabular-nums; text-shadow: 0 2px 40px rgba(0,0,0,.25); }
   .infos { display: flex; justify-content: center; gap: 1.2vw; margin-top: 2.2vh; flex-wrap: wrap; }
@@ -81,9 +84,14 @@
 
   <div class="scene" id="scene">
     <header class="haut">
-      <p class="date" id="date"></p>
-      <h1 class="heure" id="heure">00:00</h1>
-      <div class="infos"><span class="pastille" id="salut"></span><span class="pastille" id="gel"></span></div>
+      <div class="ligneHaut">
+        <canvas id="terre" width="320" height="320" aria-label="La Terre vue au-dessus de la France, avec le jour et la nuit"></canvas>
+        <div class="bloc">
+          <p class="date" id="date"></p>
+          <h1 class="heure" id="heure">00:00</h1>
+          <div class="infos"><span class="pastille" id="salut"></span><span class="pastille" id="france"></span><span class="pastille" id="gel"></span></div>
+        </div>
+      </div>
     </header>
 
     <div class="bas">
@@ -179,6 +187,67 @@
     $('scoBarre').style.width = (p * 100) + '%';
   }
 
+  // Globe terrestre centré sur la France, avec jour et nuit en temps réel
+  var CENTRE = { lat: 46.6, lon: 2.5 };
+  var TERRES = [
+    [[-9,37],[-9,43],[-1.8,43.4],[-1.2,46],[-4.5,48.4],[-1.5,48.7],[1.5,50.1],[2.5,51],[4,51.4],[8,53.5],[8.5,55.5],[10.5,57.5],[10.5,54.5],[14,54],[19,54.4],[21,55],[24,57],[23,59.5],[30,60],[50,60],[50,40],[36,36],[28,36.8],[26,40],[23,36.5],[21,38],[19.5,41.5],[16,43.5],[13.7,45.6],[12.4,44.4],[13.5,43.6],[14.2,42.2],[16,41.8],[18.5,40.2],[17,39],[16.5,38.2],[15.6,38],[15.7,40],[14,40.8],[12.4,41.6],[10.5,43],[8.8,44.4],[7.5,43.8],[6,43.1],[4.5,43.4],[3.1,42.4],[0.9,41],[-0.3,39.5],[-2,36.8],[-5.4,36],[-7.4,37.2]],
+    [[5,59],[5.5,62],[14,67.5],[20,70],[29,70.5],[31,67],[30,61],[24,60.2],[17.5,59.5],[16.5,56.5],[13,55.5],[11.5,58.5],[8,58]],
+    [[-5.7,50.1],[1.4,51.2],[1.7,52.7],[0,53.5],[-2,55.9],[-1.8,57.6],[-3,58.6],[-6,58],[-5,55.5],[-3,54.5],[-3.2,53.4],[-4.7,52.8],[-5.3,51.7],[-3.5,51.4]],
+    [[-10,51.7],[-6,52],[-6,54.5],[-8,55.2],[-10,54]],
+    [[-17,14],[-17,21],[-13,27.5],[-9.8,31],[-6,35.8],[-2,35.1],[3,36.8],[10,37.2],[11,33.5],[15,32.3],[20,32],[25,31.6],[32,31.2],[34.5,28],[38,18],[43,12],[35,5],[30,-5],[15,-6],[8,0],[-8,4.5]]
+  ];
+  var FRANCE = [[2.5,51.1],[4.2,50],[5.8,49.5],[6.4,49.4],[8.2,49],[7.6,47.6],[6.9,47.4],[6,46.2],[7,45.9],[7.1,44.1],[6.9,43.6],[4.5,43.4],[3.1,42.5],[1.7,42.5],[0,42.8],[-1.8,43.4],[-1.2,46],[-2.2,47.2],[-4.7,48],[-4.5,48.7],[-1.6,48.7],[-1.3,49.7],[0.2,49.4],[1.6,50.2]];
+
+  function dessinerTerre() {
+    var cv = $('terre');
+    if (!cv || !cv.getContext) return;
+    var S = cv.width, R = S / 2 - 3, cx = S / 2, cy = S / 2, g = cv.getContext('2d');
+    var rad = Math.PI / 180, n = new Date();
+    var N = Math.floor((n - new Date(n.getFullYear(), 0, 0)) / 864e5);
+    var B = 360 / 365 * (N - 81) * rad;
+    var dec = 23.44 * Math.sin(B);
+    var eot = 9.87 * Math.sin(2 * B) - 7.53 * Math.cos(B) - 1.5 * Math.sin(B);
+    var ls = (12 - (n.getUTCHours() + n.getUTCMinutes() / 60) - eot / 60) * 15;
+    var ecef = function (la, lo) { la *= rad; lo *= rad; return [Math.cos(la) * Math.cos(lo), Math.cos(la) * Math.sin(lo), Math.sin(la)]; };
+    var dot = function (a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; };
+    var C = ecef(CENTRE.lat, CENTRE.lon), l0 = CENTRE.lon * rad, p0 = CENTRE.lat * rad;
+    var E = [-Math.sin(l0), Math.cos(l0), 0];
+    var Nn = [-Math.sin(p0) * Math.cos(l0), -Math.sin(p0) * Math.sin(l0), Math.cos(p0)];
+    var Sun = ecef(dec, ls), se = dot(E, Sun), sn = dot(Nn, Sun), sc = dot(C, Sun);
+
+    g.clearRect(0, 0, S, S);
+    var gr = g.createRadialGradient(cx - R * .3, cy - R * .3, R * .1, cx, cy, R);
+    gr.addColorStop(0, '#3b8fd9'); gr.addColorStop(1, '#0d3b78');
+    g.beginPath(); g.arc(cx, cy, R, 0, 2 * Math.PI); g.fillStyle = gr; g.fill();
+
+    var proj = function (p) { var v = ecef(p[1], p[0]); return [cx + dot(v, E) * R, cy - dot(v, Nn) * R]; };
+    var tracer = function (pts, fill, trait) {
+      g.beginPath();
+      pts.forEach(function (p, i) { var q = proj(p); if (i) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); });
+      g.closePath(); g.fillStyle = fill; g.fill();
+      if (trait) { g.strokeStyle = trait; g.lineWidth = 2.5; g.stroke(); }
+    };
+    TERRES.forEach(function (t) { tracer(t, '#5b9a58'); });
+    tracer(FRANCE, '#ffd166', '#ffffff');
+
+    // Nuit : on assombrit selon l'angle du soleil
+    var im = g.getImageData(0, 0, S, S), px = im.data;
+    for (var y = 0; y < S; y++) {
+      for (var x = 0; x < S; x++) {
+        var u = (x - cx) / R, v = (cy - y) / R, r2 = u * u + v * v;
+        if (r2 > 1) continue;
+        var d = u * se + v * sn + Math.sqrt(1 - r2) * sc;
+        var l = Math.max(0, Math.min(1, (d + 0.12) / 0.24)), f = 0.2 + 0.8 * l, i = (y * S + x) * 4;
+        px[i] *= f; px[i + 1] *= f; px[i + 2] = px[i + 2] * f + (1 - f) * 45;
+      }
+    }
+    g.putImageData(im, 0, 0);
+    g.beginPath(); g.arc(cx, cy, R, 0, 2 * Math.PI); g.strokeStyle = 'rgba(170,215,255,.55)'; g.lineWidth = 2; g.stroke();
+
+    var el = Math.asin(sc) / rad;
+    $('france').textContent = el > 0 ? '☀️ Jour en France' : el > -6 ? '🌆 Crépuscule en France' : '🌙 Nuit en France';
+  }
+
   // Spurs (San Antonio) via l'API publique ESPN
   var API = 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/';
   var SAS = '24';
@@ -254,9 +323,10 @@
 
   function derive() { $('scene').style.transform = 'translate(' + ((Math.random() - .5) * 1.6) + 'vw,' + ((Math.random() - .5) * 1.6) + 'vh)'; }
 
-  meteo(); maj(); derive();
+  meteo(); maj(); derive(); dessinerTerre();
   setInterval(maj, 1000);
   setInterval(derive, 120000);
+  setInterval(dessinerTerre, 60000);
 
   chargerResultats().then(majDirect);
   setInterval(majDirect, 30000);
